@@ -1,41 +1,76 @@
 <?php
 
-//**Remove todas as mensagens armazenadas em uma sessão **/
+/** Remove todas as mensagens armazenadas em uma sessão **/
 function clear_messages() {
-    // CORRIGIDO: De 'menssagens' (dois 's') para 'mensagens' (um 's')
-    if(isset($_SESSION['mensagens'])) {
-        unset($_SESSION['mensagens']);
+    if (isset($_SESSION['messages'])) {
+        unset($_SESSION['messages']);
         unset($_SESSION['type']);
     }
 }
 
-/*Função para verificar o acesso e nivel de acesso*/
-// Valor default alterado de null para um array vazio []
-function requireAccess($roles = []) { 
-    
-    // 1. CHECA SE O USUÁRIO ESTÁ LOGADO
+/* Função para verificar o acesso e nível de acesso */
+function requireAccess($roles = null) {
     if (!isset($_SESSION['user'])) {
         error_log("requireAccess: usuário não logado, redirecionando...");
         header('Location: login.php');
-        exit; // Garante que o redirecionamento pare a execução
+        exit;
     }
 
-    // 2. LÓGICA DE PERMISSÃO (MOVIDA PARA DENTRO DA FUNÇÃO)
-    
-    // Se $roles não foi passado ou é um array vazio, permite qualquer usuário logado
-    if (empty($roles)) {
+    // Se $roles não foi passado (null) ou é vazio, permite qualquer usuário logado
+    if ($roles === null || (is_array($roles) && empty($roles))) {
         return; // Acesso liberado para qualquer usuário logado
     }
 
-    // Pega o nível de acesso do usuário (usa '' se não existir para evitar Notices)
     $userRole = $_SESSION['user']['access_level'] ?? '';
 
-    // Se o nível do usuário não estiver na lista de papéis permitidos
-    if (is_array($roles) && !in_array($userRole, $roles)) {
-        // Redirecionamento e die para Acesso Negado
-        header('Location: index.php'); // Redireciona para um local seguro
-        die("Acesso negado!"); 
+    if (is_array($roles)) {
+        if (!in_array($userRole, $roles)) {
+            die("Acesso negado!");
+        }
+    } else {
+        if ($userRole !== $roles) {
+            die("Acesso negado!");
+        }
     }
-    
-    // Se chegou até aqui, o acesso é permitido
+}
+
+/* Função para ajustar o formato do telefone */
+function formataTelefone($number) {
+    // Remove tudo que não for número
+    $number = preg_replace('/\D/', '', $number);
+
+    // Verifica o tamanho para definir se é telefone fixo ou celular
+    if (strlen($number) === 10) {
+        // Formato fixo: (00)0000-0000
+        return "(".substr($number, 0, 2).")".substr($number, 2, 4)."-".substr($number, 6, 4);
+    } elseif (strlen($number) === 11) {
+        // Formato celular: (00)00000-0000
+        return "(".substr($number, 0, 2).")".substr($number, 2, 5)."-".substr($number, 7, 4);
+    } else {
+        // Retorna o número como está se não tiver 10 ou 11 dígitos
+        return $number;
+    }
+}
+
+
+/* Função para ajustar o formato do CEP */
+function formataCEP($number) {
+    $number = substr($number,0,2).".".substr($number,2,-3)."-".substr($number,-3);
+    return $number;
+}
+
+/* Formatar apenas data */
+function formatDateForView($date) {
+    if (!empty($date) && $date != '0000-00-00') {
+        return date('d/m/Y', strtotime($date));
+    }
+    return '';
+}
+
+/* Formatar data e hora */
+function formatDateTimeForView($datetime) {
+    if (!empty($datetime) && $datetime != '0000-00-00 00:00:00') {
+        return date('d/m/Y H:i:s', strtotime($datetime));
+    }
+    return '';
 }

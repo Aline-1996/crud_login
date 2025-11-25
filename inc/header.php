@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-br">
- 
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
   <title>CRUD com Bootstrap</title>
 </head>
- 
+
 <body class="d-flex flex-column min-vh-100">
   <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top">
     <div class="container">
@@ -20,7 +20,7 @@
         aria-controls="navbar" aria-expanded="false" aria-label="Alternar navegação">
         <span class="navbar-toggler-icon"></span>
       </button>
- 
+
       <div class="collapse navbar-collapse" id="navbar">
         <ul class="navbar-nav me-auto mb-2 mb-lg-0">
           <!-- Clientes -->
@@ -34,7 +34,7 @@
               <li><a class="dropdown-item" href="<?php echo MODULES_URL; ?>customers/add.php">Novo Cliente</a></li>
             </ul>
           </li>
- 
+
           <!-- Usuários -->
           <?php if (in_array($_SESSION['user']['access_level'], ['admin', 'funcionario'])): ?>
           <li class="nav-item dropdown">
@@ -49,7 +49,7 @@
           </li>
           <?php endif; ?>
         </ul>
- 
+
         <!-- Perfil -->
         <ul class="navbar-nav ms-auto">
           <li class="nav-item dropdown">
@@ -75,7 +75,5 @@
       </div>
     </div>
   </nav>
- 
+
   <main class="flex-grow-1 container py-3">
- 
- 

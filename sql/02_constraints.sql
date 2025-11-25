@@ -1,16 +1,16 @@
---Indices da tabela customers
-ALTER TABLE`customers`
-  ADD primary key (`id`);
+-- Índices da tabela customers
+ALTER TABLE `customers`
+  ADD PRIMARY KEY (`id`);
 
---Indices da tabela users
+-- Índices da tabela users
 ALTER TABLE `users`
- ADD primary key (`id`),
- ADD unique key `username` (`username`),
- ADD unique key `email` (`email`);
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `username` (`username`),
+  ADD UNIQUE KEY `email` (`email`);
 
- --Auto increment
- ALTER TABLE `customers`
-  modify `id` int(11) not null Auto_increment, Auto_increment=2;
+-- Auto increment
+ALTER TABLE `customers`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 ALTER TABLE `users`
- modify `id` int(11) not null Auto_increment, Auto_increment=4;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
