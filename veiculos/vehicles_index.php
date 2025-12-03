@@ -1,6 +1,5 @@
 <?php
-require_once 'conexao.php'; 
-
+require_once '../../conexao.php';
 // C. Lógica: INNER JOIN para buscar dados do veículo e o Nome do Cliente
 try {
     $sql = "
@@ -81,4 +80,83 @@ try {
     </table>
 </div>
 </body>
+<?php
+// Inclua o arquivo de conexão PDO
+require_once 'conexao.php';
+
+try {
+    // A query com INNER JOIN para buscar os dados do veículo e o nome do cliente
+    $sql = "SELECT
+                V.id AS vehicle_id,
+                V.brand,
+                V.model,
+                V.plate,
+                V.year,
+                V.photo_filename,
+                C.name AS customer_name
+            FROM
+                vehicles V
+            INNER JOIN
+                customers C ON V.customer_id = C.id
+            ORDER BY
+                V.id DESC";
+
+    $stmt = $pdo->query($sql);
+    $vehicles = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+} catch (PDOException $e) {
+    die("Erro ao listar veículos: " . $e->getMessage());
+}
+?>
+
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Listagem de Veículos</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+<div class="container mt-5">
+    <h2>Veículos Cadastrados</h2>
+    <a href="vehicle_create.php" class="btn btn-primary mb-3">Novo Veículo</a>
+
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Cliente</th>
+                <th>Marca/Modelo</th>
+                <th>Placa</th>
+                <th>Foto</th> <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($vehicles as $vehicle): ?>
+            <tr>
+                <td><?php echo htmlspecialchars($vehicle['vehicle_id']); ?></td>
+                
+                <td><?php echo htmlspecialchars($vehicle['customer_name']); ?></td> 
+                
+                <td><?php echo htmlspecialchars($vehicle['brand']) . ' / ' . htmlspecialchars($vehicle['model']); ?></td>
+                <td><?php echo htmlspecialchars($vehicle['plate']); ?></td>
+                
+                <td>...</td> 
+                
+                <td>
+                    <a href="vehicle_edit.php?id=<?php echo $vehicle['vehicle_id']; ?>" class="btn btn-sm btn-warning">Editar</a>
+                    <a href="vehicle_delete.php?id=<?php echo $vehicle['vehicle_id']; ?>" class="btn btn-sm btn-danger" onclick="return confirm('Tem certeza?');">Excluir</a>
+                </td>
+            </tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+    
+    <?php if (empty($vehicles)): ?>
+        <div class="alert alert-info">Nenhum veículo cadastrado.</div>
+    <?php endif; ?>
+</div>
+</body>
+
+</html>
 </html>
