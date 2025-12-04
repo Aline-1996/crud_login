@@ -1,6 +1,9 @@
 <?php
-// Caminho correto: Sai de 'service_orders' para 'veiculos'
-require_once '../conexao.php';
+// 1. Inclui o arquivo que DEFINE a constante CONEXAO_PATH
+require_once '../../../config.php'; 
+
+// 2. Usa a constante para INCLUIR o arquivo de conexão
+require_once CONEXAO_PATH;
 
 try {
     // DOUBLE INNER JOIN: para obter dados das 3 tabelas
@@ -15,9 +18,9 @@ try {
             FROM
                 service_orders SO
             INNER JOIN
-                vehicles V ON SO.vehicle_id = V.id  -- Liga OS ao Veículo
+                vehicles V ON SO.vehicle_id = V.id  
             INNER JOIN
-                customers C ON V.customer_id = C.id -- Liga Veículo ao Cliente
+                customers C ON V.customer_id = C.id 
             ORDER BY
                 SO.id DESC";
 
@@ -25,7 +28,6 @@ try {
     $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 } catch (PDOException $e) {
-    // ⚠️ Se houver erro, ele será exibido aqui!
     die("Erro ao listar Ordens de Serviço: SQLSTATE[" . $e->getCode() . "]: " . $e->getMessage());
 }
 ?>
@@ -39,13 +41,14 @@ try {
 <body>
 <div class="container mt-5">
     <h2>Listagem de Ordens de Serviço</h2>
+    <a href="../vehicles/vehicles_index.php" class="btn btn-secondary mb-3">Voltar para Veículos</a>
     <table class="table table-striped">
         <thead>
             <tr>
                 <th>OS #</th>
-                <th>Cliente (A)</th>
-                <th>Veículo (B)</th>
-                <th>Descrição do Serviço (C)</th>
+                <th>Cliente (Dono)</th>
+                <th>Veículo (Modelo / Placa)</th>
+                <th>Descrição do Serviço</th>
                 <th>Status</th>
                 <th>Valor</th>
             </tr>

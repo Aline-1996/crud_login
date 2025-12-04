@@ -1,6 +1,6 @@
 <?php
-// Saia da pasta 'vehicles' e procure na pasta imediatamente superior ('veiculos')
-require_once '../conexao.php';
+require_once '../../config.php'; 
+require_once CONEXAO_PATH;
 
 $upload_dir = __DIR__ . '/uploads/'; 
 $photo_filename = null; 

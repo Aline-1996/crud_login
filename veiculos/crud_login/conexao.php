@@ -1,9 +1,8 @@
 <?php
-// Configurações do Banco de Dados
 $host = 'localhost';
-$db   = 'sua_oficina'; // MUDAR: Nome do seu banco
-$user = 'root';        // MUDAR: Seu usuário do MySQL
-$pass = '';            // MUDAR: Sua senha do MySQL
+$db   = 'sua_oficina'; // ⚠️ VERIFIQUE: Este nome deve ser o do seu banco de dados no phpMyAdmin
+$user = 'root';        
+$pass = '';           
 $charset = 'utf8mb4';
 
 $dsn = "mysql:host=$host;dbname=$db;charset=$charset";
@@ -16,7 +15,6 @@ $options = [
 try {
      $pdo = new PDO($dsn, $user, $pass, $options);
 } catch (\PDOException $e) {
-     // Em caso de falha de conexão, pare o script e exiba o erro.
-     die("Erro de Conexão com o Banco de Dados: " . $e->getMessage());
+     die("Erro de Conexão. Verifique o nome do banco de dados ou credenciais: " . $e->getMessage());
 }
 ?>

@@ -1,6 +1,6 @@
 <?php
-// Caminho correto: Sai de 'service_orders' para 'veiculos'
-require_once '../../conexao.php'; 
+ require_once '../../config.php'; 
+ require_once CONEXAO_PATH;
 
 $vehicle_id = $_GET['vehicle_id'] ?? die('Erro: ID do Veículo não fornecido na URL.');
 
@@ -20,7 +20,7 @@ try {
     }
 
 } catch (PDOException $e) {
-    die("Erro ao carregar dados do veículo: " . $e->getMessage());
+    die("Erro ao carregar dados do veículo: SQLSTATE[" . $e->getCode() . "]: " . $e->getMessage());
 }
 ?>
 <!DOCTYPE html>
