@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Módulo CRUD de Veículos</title>
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Ícones Lucide -->
+    <link href="https://cdn.jsdelivr.net/npm/lucide-static@latest/icons.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style> 
+        body { font-family: 'Inter', sans-serif; } 
+        .vehicle-card {
+            transition: transform 0.2s, box-shadow 0.2s;
+            border-left: 5px solid transparent;
+        }
+        .vehicle-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 .5rem 1rem rgba(0,0,0,.15)!important;
+            border-left-color: #0d6efd; /* Cor Primária do Bootstrap */
+        }
+        .vehicle-img {
+            width: 80px;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 6px;
+        }
+        .placeholder-img {
+            background-color: #f8f9fa;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #6c757d;
+            font-size: 1.5rem;
+            border: 1px dashed #ced4da;
+        }
+        .btn-loading {
+            pointer-events: none;
+            opacity: 0.6;
+        }
+    </style>
+</head>
+<body class="bg-light min-vh-100 p-3 p-sm-5">
+
+    <div id="app" class="container-sm">
+        <header class="mb-4 p-3 bg-white shadow rounded-3">
+            <h1 class="fs-3 fw-bold text-dark border-bottom border-primary pb-2">
+                🚗 Cadastro de Veículos
+            </h1>
+            <p class="text-secondary small mt-1">Gerencie a frota de veículos e vincule-os aos clientes cadastrados.</p>
+        </header>
+        
+        <!-- Status de Inicialização do Sistema -->
+        <div id="auth-status-box" class="alert alert-info d-flex align-items-center mb-4" role="alert">
+            <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+            <span id="auth-status-message">Conectando ao sistema de banco de dados...</span>
+        </div>
+
+        <!-- Formulário de Cadastro/Edição de Veículo -->
+        <div class="bg-white p-4 shadow rounded-3 mb-4">
+            <h2 id="form-title" class="fs-4 fw-semibold text-primary mb-3">Novo Veículo</h2>
+            <form id="vehicle-form" class="row g-3">
+                <input type="hidden" id="vehicle-id">
+                <input type="hidden" id="current-image-url">
+
+                <!-- Cliente Proprietário -->
+                <div class="col-md-12">
+                    <label for="owner-id" class="form-label">Proprietário (Cliente) <span class="text-danger">*</span></label>
+                    <select id="owner-id" required class="form-select form-select-lg">
+                        <option value="" disabled selected>Carregando clientes...</option>
+                    </select>
+                </div>
+
+                <!-- Marca -->
+                <div class="col-md-6">
+                    <label for="make" class="form-label">Marca <span class="text-danger">*</span></label>
+                    <input type="text" id="make" required placeholder="Ex: Chevrolet"
+                           class="form-control form-control-lg">
+                </div>
+                
+                <!-- Modelo -->
+                <div class="col-md-6">
+                    <label for="model" class="form-label">Modelo <span class="text-danger">*</span></label>
+                    <input type="text" id="model" required placeholder="Ex: Onix Plus"
+                           class="form-control form-control-lg">
+                </div>
+
+                <!-- Ano -->
+                <div class="col-md-4">
+                    <label for="year" class="form-label">Ano</label>
+                    <input type="number" id="year" placeholder="Ex: 2022"
+                           class="form-control form-control-lg" min="1900" max="2100">
+                </div>
+
+                <!-- Placa -->
+                <div class="col-md-4">
+                    <label for="plate" class="form-label">Placa <span class="text-danger">*</span></label>
+                    <input type="text" id="plate" required placeholder="Ex: ABC1234"
+                           class="form-control form-control-lg">
+                </div>
+
+                <!-- VIN (Chassi) -->
+                <div class="col-md-4">
+                    <label for="vin" class="form-label">Chassi (VIN)</label>
+                    <input type="text" id="vin" placeholder="Opcional"
+                           class="form-control form-control-lg">
+                </div>
+                
+                <!-- Foto do Veículo -->
+                <div class="col-md-12">
+                    <label for="photo" class="form-label">Foto do Veículo (máx. 1MB)</label>
+                    <input type="file" id="photo" accept="image/*" class="form-control form-control-lg">
+                    <small class="text-secondary mt-1 d-block" id="photo-preview-text">Nenhuma foto selecionada.</small>
+                    <div id="photo-preview" class="mt-2" style="max-height: 150px;">
+                        <!-- Preview da imagem vai aqui -->
+                    </div>
+                </div>
+
+                
+                <!-- Botão de Ação: Começa desabilitado -->
+                <div class="col-12 d-flex justify-content-end space-x-2 mt-3">
+                    <button type="submit" id="submit-button" disabled
+                            class="btn btn-primary btn-lg shadow-sm">
+                        Salvar Veículo
+                    </button>
+                    <button type="button" id="cancel-edit-button"
+                            class="btn btn-secondary btn-lg shadow-sm d-none"
+                            onclick="resetForm()">
+                        Cancelar Edição
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Mensagens do Sistema (Sucesso/Erro do CRUD) -->
+        <div id="message-box" class="alert d-none" role="alert"></div>
+
+        <!-- Lista de Veículos -->
+        <div class="bg-white p-4 shadow rounded-3">
+            <h2 class="fs-4 fw-semibold text-dark mb-3 d-flex align-items-center justify-content-between">
+                Lista de Veículos
+                <div id="loading-spinner" class="spinner-border text-primary spinner-border-sm d-none" role="status"></div>
+            </h2>
+            
+            <div id="vehicle-list" class="list-group">
+                <p id="no-vehicles" class="text-secondary fst-italic text-center">Nenhum veículo cadastrado.</p>
+                <!-- Veículos serão injetados aqui -->
+            </div>
+        </div>
+
+        <footer class="mt-4 text-center small text-secondary p-3">
+            ID do Usuário Atual: <span id="user-id-display" class="font-monospace text-dark">Carregando...</span>
+        </footer>
+    </div>
+
+
+    <!-- Firebase & Custom Script -->
+    <script type="module">
+        // Importações do Firebase
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, collection, onSnapshot, addDoc, updateDoc, deleteDoc, query, where, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        // Configurações e Variáveis Globais
+        setLogLevel('Debug');
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-mechanic-app';
+        
+        let db, auth, storage; 
+        let userId = null;
+        let isAuthReady = false;
+        let customersData = []; // Armazenar dados dos clientes para o select
+        const MAX_FILE_SIZE = 1024 * 1024; // 1 MB
+
+        // Elementos UI
+        const form = document.getElementById('vehicle-form');
+        const vehicleList = document.getElementById('vehicle-list');
+        const noVehiclesMsg = document.getElementById('no-vehicles');
+        const formTitle = document.getElementById('form-title');
+        const submitButton = document.getElementById('submit-button');
+        const cancelEditButton = document.getElementById('cancel-edit-button');
+        const messageBox = document.getElementById('message-box');
+        const spinner = document.getElementById('loading-spinner');
+        const userIdDisplay = document.getElementById('user-id-display');
+        const ownerSelect = document.getElementById('owner-id');
+        const photoInput = document.getElementById('photo');
+        const photoPreviewDiv = document.getElementById('photo-preview');
+        const currentImageUrlInput = document.getElementById('current-image-url');
+
+        // Elementos de Status
+        const authStatusBox = document.getElementById('auth-status-box');
+        const authStatusMessage = document.getElementById('auth-status-message');
+
+
+        // --- Funções de Utilidade ---
+
+        function showMessage(message, type = 'success') {
+            messageBox.textContent = message;
+            
+            let alertClass = '';
+            switch (type) {
+                case 'success':
+                    alertClass = 'alert-success';
+                    break;
+                case 'error':
+                    alertClass = 'alert-danger';
+                    break;
+                case 'info':
+                    alertClass = 'alert-info';
+                    break;
+                default:
+                    alertClass = 'alert-secondary';
+            }
+
+            messageBox.className = `alert ${alertClass} d-block`;
+            messageBox.classList.remove('d-none');
+            setTimeout(() => messageBox.classList.add('d-none'), 6000);
+        }
+
+        function getCollectionPath(name) {
+            if (!userId) return null;
+            return `artifacts/${appId}/users/${userId}/${name}`;
+        }
+        
+        // --- Funções de Cliente (para o Select) ---
+
+        function loadCustomersForSelect() {
+            if (!isAuthReady || !userId) return;
+
+            const customersColPath = getCollectionPath('customers');
+            if (!customersColPath) {
+                ownerSelect.innerHTML = '<option value="" disabled>Erro ao carregar clientes.</option>';
+                return;
+            }
+
+            // O onSnapshot garantirá que a lista de clientes esteja sempre atualizada
+            onSnapshot(collection(db, customersColPath), (snapshot) => {
+                customersData = [];
+                ownerSelect.innerHTML = '<option value="" disabled selected>Selecione o Proprietário</option>';
+                
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    const customer = { id: doc.id, name: data.name };
+                    customersData.push(customer);
+
+                    const option = document.createElement('option');
+                    option.value = customer.id;
+                    option.textContent = customer.name;
+                    ownerSelect.appendChild(option);
+                });
+
+                if (customersData.length === 0) {
+                    ownerSelect.innerHTML = '<option value="" disabled selected>Nenhum cliente cadastrado.</option>';
+                    ownerSelect.disabled = true;
+                } else {
+                    ownerSelect.disabled = false;
+                }
+            }, (error) => {
+                console.error("Erro ao carregar clientes para o Select:", error);
+                ownerSelect.innerHTML = '<option value="" disabled>Erro de leitura do banco de dados.</option>';
+            });
+        }
+
+
+        // --- Funções do CRUD de Veículos ---
+
+        function loadVehicles() {
+            if (!isAuthReady || !userId) return;
+
+            const vehiclesColPath = getCollectionPath('vehicles');
+            if (!vehiclesColPath) return;
+
+            spinner.classList.remove('d-none');
+            
+            const q = query(collection(db, vehiclesColPath));
+            
+            // Listener em tempo real (onSnapshot)
+            onSnapshot(q, (snapshot) => {
+                spinner.classList.add('d-none');
+                const vehicles = [];
+                snapshot.forEach(doc => {
+                    vehicles.push({ id: doc.id, ...doc.data() });
+                });
+                
+                renderVehicles(vehicles);
+            }, (error) => {
+                spinner.classList.add('d-none');
+                console.error("Erro ao carregar Veículos:", error);
+                showMessage("Erro ao carregar lista de veículos.", "error");
+            });
+        }
+
+        async function saveVehicle(data, file) {
+            submitButton.disabled = true;
+            submitButton.classList.add('btn-loading');
+            submitButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Salvando...';
+
+            const vehiclesColPath = getCollectionPath('vehicles');
+            if (!vehiclesColPath) return;
+
+            const vehicleId = document.getElementById('vehicle-id').value;
+            const action = vehicleId ? 'Edição' : 'Cadastro';
+            let imageUrl = data.currentImageUrl;
+            
+            try {
+                // 1. Prepara a referência do documento (se for novo, cria-se o ID primeiro)
+                let docRef;
+                if (vehicleId) {
+                    docRef = doc(db, vehiclesColPath, vehicleId);
+                } else {
+                    // Crie um Document Reference para obter um ID para o Storage
+                    docRef = doc(collection(db, vehiclesColPath));
+                }
+                const finalId = docRef.id;
+
+
+                // 2. Lida com o Upload de Arquivo (Storage)
+                if (file) {
+                    if (file.size > MAX_FILE_SIZE) {
+                        showMessage("O arquivo é muito grande. O limite é 1MB.", "error");
+                        return; // Sai da função se o arquivo for muito grande
+                    }
+
+                    const storagePath = `vehicles/${userId}/${finalId}/car_photo`;
+                    const imageRef = ref(storage, storagePath);
+                    
+                    const uploadResult = await uploadBytes(imageRef, file);
+                    imageUrl = await getDownloadURL(uploadResult.ref);
+                    
+                    // Se for edição e houver uma imagem antiga, o Firestore a sobreescreverá
+                } else if (!file && action === 'Edição' && data.clearImage) {
+                    // Lógica para deletar imagem existente, se solicitada (não implementada na UI, mas aqui por segurança)
+                    // Por simplicidade, assumimos que a imagem é substituída ou mantida.
+                    imageUrl = null; 
+                }
+                
+                // 3. Obtém o nome do cliente
+                const owner = customersData.find(c => c.id === data.ownerId);
+                const ownerName = owner ? owner.name : 'Desconhecido';
+
+                // 4. Prepara dados finais para o Firestore
+                const finalData = {
+                    ownerId: data.ownerId,
+                    ownerName: ownerName,
+                    make: data.make,
+                    model: data.model,
+                    year: data.year,
+                    plate: data.plate.toUpperCase(),
+                    vin: data.vin || null,
+                    imageUrl: imageUrl || null,
+                };
+                
+                // 5. Salva no Firestore
+                if (vehicleId) {
+                    await updateDoc(docRef, {
+                        ...finalData,
+                        updated_at: serverTimestamp()
+                    });
+                } else {
+                    await setDoc(docRef, { // Usamos setDoc com o docRef que criamos
+                        ...finalData,
+                        created_at: serverTimestamp(),
+                        updated_at: serverTimestamp()
+                    });
+                }
+                
+                showMessage(`Veículo salvo com sucesso!`, 'success');
+                resetForm();
+
+            } catch (error) {
+                console.error(`Erro ao tentar ${action.toLowerCase()} Veículo:`, error);
+                // Inclui a mensagem de erro do Firebase, se disponível
+                const errorMessage = error.message.includes('permission-denied') ? 
+                    'Erro: Permissão negada. Verifique as regras de segurança.' : 
+                    `Erro ao ${action.toLowerCase()} Veículo. Verifique o console.`;
+
+                showMessage(errorMessage, "error");
+            } finally {
+                submitButton.disabled = false;
+                submitButton.classList.remove('btn-loading');
+                submitButton.textContent = vehicleId ? 'Salvar Alterações' : 'Salvar Veículo';
+            }
+        }
+
+        async function deleteVehicle(id, imageUrl) {
+            const vehiclesColPath = getCollectionPath('vehicles');
+            if (!vehiclesColPath) return;
+
+            if (!isAuthReady || !userId) {
+                showMessage("Sistema não está pronto para deletar. Tente novamente em instantes.", "error");
+                return;
+            }
+            
+            showMessage(`Excluindo veículo ID: ${id}.`, 'info');
+
+            try {
+                // 1. Deleta a imagem do Storage (se existir)
+                if (imageUrl) {
+                    // Ref: https://firebase.google.com/docs/storage/web/delete-files
+                    const storageRef = ref(storage, imageUrl);
+                    await deleteObject(storageRef).catch(e => {
+                        // Não falha se o arquivo não existir (catch do erro 404)
+                        // A URL que vem do firestore já é a URL de download (com token), mas a ref é criada a partir dela
+                        console.warn("Aviso: Tentativa de deletar imagem falhou. Continuando exclusão do Firestore.", e);
+                    });
+                }
+
+                // 2. Deleta o documento do Firestore
+                await deleteDoc(doc(db, vehiclesColPath, id));
+                showMessage(`Veículo e foto excluídos com sucesso.`, 'success');
+
+            } catch (error) {
+                console.error("Erro ao deletar Veículo:", error);
+                showMessage("Erro ao deletar Veículo. Verifique o console.", "error");
+            }
+        }
+        
+        // --- Funções de Manipulação da UI ---
+
+        function renderVehicles(vehicles) {
+            vehicleList.innerHTML = '';
+            if (vehicles.length === 0) {
+                noVehiclesMsg.classList.remove('d-none');
+            } else {
+                noVehiclesMsg.classList.add('d-none');
+                
+                vehicles.forEach(vehicle => {
+                    const card = document.createElement('div');
+                    card.className = 'vehicle-card list-group-item list-group-item-action py-3';
+                    card.id = `card-${vehicle.id}`;
+                    
+                    // O nome do proprietário é pego diretamente do documento do veículo (ownerName)
+                    // e a verificação é feita apenas para o estilo visual (badge)
+                    const isOwnerKnown = customersData.find(c => c.id === vehicle.ownerId);
+                    const customerLink = isOwnerKnown ? 
+                        `<span class="badge bg-primary">${vehicle.ownerName}</span>` : 
+                        `<span class="badge bg-danger">Proprietário Desconhecido</span>`;
+
+                    const imageUrl = vehicle.imageUrl || 'https://placehold.co/80x60/808080/FFFFFF?text=Sem+Foto';
+
+                    // Trata strings para evitar quebras no HTML do onclick
+                    const safeMake = (vehicle.make || '').replace(/'/g, "\\'");
+                    const safeModel = (vehicle.model || '').replace(/'/g, "\\'");
+                    const safeYear = vehicle.year || '';
+                    const safePlate = vehicle.plate || '';
+                    const safeVin = vehicle.vin || '';
+                    const safeImageUrl = vehicle.imageUrl || '';
+
+                    card.innerHTML = `
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center">
+                                <!-- Imagem do Veículo -->
+                                <img src="${imageUrl}" 
+                                     onerror="this.onerror=null;this.src='https://placehold.co/80x60/808080/FFFFFF?text=Sem+Foto';"
+                                     class="vehicle-img me-3">
+
+                                <div>
+                                    <h5 class="mb-0 fw-semibold text-dark">${vehicle.make} ${vehicle.model} (${vehicle.year})</h5>
+                                    <p class="mb-0 small text-secondary">
+                                        Placa: <span class="fw-bold">${vehicle.plate}</span> | Proprietário: ${customerLink}
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="btn-group" role="group">
+                                <button onclick="editVehicle('${vehicle.id}', '${vehicle.ownerId}', '${safeMake}', 
+                                            '${safeModel}', '${safeYear}', '${safePlate}', 
+                                            '${safeVin}', '${safeImageUrl}')"
+                                        class="btn btn-outline-primary btn-sm" title="Editar">
+                                    <i data-lucide="pencil" class="lucide lucide-pencil" style="width: 1rem; height: 1rem;"></i>
+                                </button>
+                                <button onclick="deleteVehicle('${vehicle.id}', '${safeImageUrl}')"
+                                        class="btn btn-outline-danger btn-sm" title="Excluir">
+                                    <i data-lucide="trash-2" class="lucide lucide-trash-2" style="width: 1rem; height: 1rem;"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    vehicleList.appendChild(card);
+                });
+                // Garante que os ícones Lucide sejam renderizados
+                lucide.createIcons();
+            }
+        }
+
+        window.editVehicle = (id, ownerId, make, model, year, plate, vin, imageUrl) => {
+            document.getElementById('vehicle-id').value = id;
+            document.getElementById('owner-id').value = ownerId;
+            document.getElementById('make').value = make;
+            document.getElementById('model').value = model;
+            document.getElementById('year').value = year;
+            document.getElementById('plate').value = plate;
+            document.getElementById('vin').value = vin;
+            currentImageUrlInput.value = imageUrl; // Guarda a URL da imagem atual
+            photoInput.value = ''; // Limpa o input de arquivo
+            
+            // Preview da imagem
+            photoPreviewDiv.innerHTML = imageUrl ? 
+                `<img src="${imageUrl}" class="vehicle-img" style="width: 100%; height: auto; max-width: 150px; border: 1px solid #ccc;">` :
+                '<small class="text-danger">Nenhuma foto salva.</small>';
+            document.getElementById('photo-preview-text').textContent = imageUrl ? 'Foto atual salva no sistema.' : 'Nenhuma foto salva.';
+
+
+            formTitle.textContent = 'Editar Veículo';
+            submitButton.textContent = 'Salvar Alterações';
+            cancelEditButton.classList.remove('d-none');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        window.resetForm = () => {
+            document.getElementById('vehicle-form').reset();
+            document.getElementById('vehicle-id').value = '';
+            currentImageUrlInput.value = '';
+            
+            formTitle.textContent = 'Novo Veículo';
+            submitButton.textContent = 'Salvar Veículo';
+            cancelEditButton.classList.add('d-none');
+            
+            // Limpa o preview da foto
+            photoPreviewDiv.innerHTML = '';
+            document.getElementById('photo-preview-text').textContent = 'Nenhuma foto selecionada.';
+
+            // Reabilita o botão (em caso de falha de salvamento anterior)
+            submitButton.disabled = isAuthReady ? false : true;
+            submitButton.classList.remove('btn-loading');
+        }
+        
+        // --- Event Listeners e Inicialização ---
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            if (!isAuthReady || !userId) {
+                console.error("Tentativa de salvar veículo antes da autenticação/inicialização do sistema.");
+                showMessage("Sistema não está pronto. Por favor, aguarde o status 'Pronto'.", "error");
+                return;
+            }
+
+            const data = {
+                ownerId: document.getElementById('owner-id').value,
+                make: document.getElementById('make').value.trim(),
+                model: document.getElementById('model').value.trim(),
+                year: document.getElementById('year').value.trim() || null,
+                plate: document.getElementById('plate').value.trim(),
+                vin: document.getElementById('vin').value.trim() || null,
+                currentImageUrl: currentImageUrlInput.value,
+            };
+            
+            if (!data.ownerId || !data.make || !data.model || !data.plate) {
+                showMessage("Preencha todos os campos obrigatórios (Proprietário, Marca, Modelo e Placa).", "error");
+                return;
+            }
+
+            const file = photoInput.files[0];
+            
+            await saveVehicle(data, file);
+        });
+
+        // Evento para mostrar preview da imagem ao selecionar
+        photoInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            photoPreviewDiv.innerHTML = ''; // Limpa o preview
+            
+            if (file) {
+                if (file.size > MAX_FILE_SIZE) {
+                     document.getElementById('photo-preview-text').textContent = `Arquivo muito grande (${(file.size / (1024 * 1024)).toFixed(2)} MB). Limite de 1MB.`;
+                     showMessage("Arquivo de imagem excede o limite de 1MB.", "error");
+                     photoInput.value = ''; // Limpa o campo
+                     return;
+                }
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    photoPreviewDiv.innerHTML = `<img src="${e.target.result}" class="vehicle-img" style="width: 100%; height: auto; max-width: 150px; border: 1px solid #ccc;">`;
+                };
+                reader.readAsDataURL(file);
+                document.getElementById('photo-preview-text').textContent = `Foto pronta para upload: ${file.name}`;
+            } else {
+                document.getElementById('photo-preview-text').textContent = currentImageUrlInput.value ? 'Foto atual salva no sistema.' : 'Nenhuma foto selecionada.';
+                photoPreviewDiv.innerHTML = currentImageUrlInput.value ? 
+                    `<img src="${currentImageUrlInput.value}" class="vehicle-img" style="width: 100%; height: auto; max-width: 150px; border: 1px solid #ccc;">` : '';
+            }
+        });
+
+
+        async function initializeFirebase() {
+            // Logs de verificação (Debug)
+            console.log("Status Configuração Firebase:");
+            console.log(`- Configuração de base presente? ${Object.keys(firebaseConfig).length > 0}`);
+            console.log(`- Token de autenticação inicial presente? ${!!initialAuthToken}`);
+            
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                storage = getStorage(app); // Inicializa o Storage
+                
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                // O status de autenticação é definido aqui
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        userIdDisplay.textContent = userId;
+                        // Habilita o sistema e o formulário
+                        isAuthReady = true;
+                        submitButton.disabled = false; 
+                        authStatusMessage.textContent = 'Sistema Pronto. ID de Usuário Autenticado.';
+                        authStatusBox.classList.remove('alert-info', 'alert-danger');
+                        authStatusBox.classList.add('alert-success');
+                        
+                        // Carrega dados e veículos
+                        loadCustomersForSelect();
+                        loadVehicles();
+                        seedInitialCustomers();
+                        seedInitialVehicles();
+
+                    } else {
+                        userId = null;
+                        isAuthReady = true; 
+                        userIdDisplay.textContent = 'Anônimo (Sem Dados de Escrita)';
+                        // Sistema pronto, mas como anônimo (pode não ter permissão de escrita)
+                        submitButton.disabled = true; 
+                        ownerSelect.innerHTML = '<option value="" disabled selected>Erro: Falha de Autenticação.</option>';
+                        authStatusMessage.textContent = 'Autenticação Anônima Falhou. Recarregue.';
+                        authStatusBox.classList.remove('alert-info');
+                        authStatusBox.classList.add('alert-danger');
+                    }
+                });
+
+            } catch (error) {
+                // LOG APRIMORADO PARA DEBUGGING
+                console.error("ERRO CRÍTICO DO FIREBASE:", error.code || 'Desconhecido', error.message || 'Erro sem mensagem.');
+                
+                authStatusMessage.textContent = 'ERRO CRÍTICO na conexão. Veja o console.';
+                authStatusBox.classList.remove('alert-info');
+                authStatusBox.classList.add('alert-danger');
+                showMessage("Erro ao conectar ao banco de dados. Verifique o console para detalhes.", "error");
+            }
+        }
+        
+        // --- Funções de Seeding (Adição de Dados Iniciais) ---
+
+        // Funções para garantir que os clientes base existam
+        async function seedInitialCustomers() {
+            if (!isAuthReady || !userId) return;
+
+            const customersColPath = getCollectionPath('customers');
+            if (!customersColPath) return;
+
+            const initialCustomers = [
+                {
+                    id: "cust-001", // ID Fixo para facilitar o link com seed de veículos
+                    name: "Aline Daiane",
+                    email: "alinedaia@gmail.com",
+                    phone: "41 9175-8894",
+                },
+                {
+                    id: "cust-002",
+                    name: "Laryssa Mayara",
+                    email: "laryssa123@gmail.com",
+                    phone: "41 9175-8894",
+                }
+            ];
+            
+            const customersCollection = collection(db, customersColPath);
+            
+            for (const customerData of initialCustomers) {
+                const docRef = doc(customersCollection, customerData.id);
+                // Busca por nome para evitar duplicidade, mas o ID fixo garante que o veículo seed linke corretamente
+                const existingDoc = await getDocs(query(customersCollection, where('name', '==', customerData.name)));
+
+                if (existingDoc.empty) {
+                    try {
+                        await setDoc(docRef, {
+                            ...customerData,
+                            created_at: serverTimestamp(),
+                            updated_at: serverTimestamp()
+                        });
+                    } catch (error) {
+                        console.error(`Erro ao adicionar cliente ${customerData.name}:`, error);
+                    }
+                }
+            }
+        }
+
+        async function seedInitialVehicles() {
+            if (!isAuthReady || !userId) return;
+
+            const vehiclesColPath = getCollectionPath('vehicles');
+            if (!vehiclesColPath) return;
+
+            // Usa os IDs fixos dos clientes do seed
+            const initialVehicles = [
+                {
+                    ownerId: "cust-001",
+                    make: "Ford",
+                    model: "Ka",
+                    year: 2018,
+                    plate: "AAA1A18",
+                    ownerName: "Aline Daiane",
+                    imageUrl: null, 
+                },
+                {
+                    ownerId: "cust-002",
+                    make: "Fiat",
+                    model: "Uno",
+                    year: 2021,
+                    plate: "BBB2B21",
+                    ownerName: "Laryssa Mayara",
+                    imageUrl: null, 
+                }
+            ];
+            
+            const vehiclesCollection = collection(db, vehiclesColPath);
+            
+            for (const vehicleData of initialVehicles) {
+                const existingDoc = await getDocs(query(vehiclesCollection, where('plate', '==', vehicleData.plate)));
+
+                if (existingDoc.empty) {
+                    try {
+                        await addDoc(vehiclesCollection, {
+                            ...vehicleData,
+                            created_at: serverTimestamp(),
+                            updated_at: serverTimestamp()
+                        });
+                    } catch (error) {
+                        console.error(`Erro ao adicionar veículo ${vehicleData.plate}:`, error);
+                    }
+                }
+            }
+        }
+        
+        // Expõe funções ao escopo global
+        window.deleteVehicle = deleteVehicle; 
+        window.editVehicle = window.editVehicle; 
+        window.resetForm = resetForm;
+
+
+        document.addEventListener('DOMContentLoaded', () => {
+             // O Lucide Icons deve ser carregado antes de qualquer renderização de ícones
+            const lucideScript = document.createElement('script');
+            lucideScript.src = "https://unpkg.com/lucide@latest";
+            document.head.appendChild(lucideScript);
+
+            initializeFirebase();
+        });
+        
+
+        // Adiciona o script do Bootstrap 5 ao final para garantir que o DOM esteja pronto
+        const bootstrapScript = document.createElement('script');
+        bootstrapScript.src = "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js";
+        document.head.appendChild(bootstrapScript);
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Módulo CRUD de Clientes</title>
+    <!-- Substituição do Tailwind pelo Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style> 
+        body { font-family: 'Inter', sans-serif; } 
+        .customer-card {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .customer-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 .5rem 1rem rgba(0,0,0,.15)!important;
+        }
+        .avatar {
+            width: 40px;
+            height: 40px;
+            object-fit: cover;
+        }
+    </style>
+</head>
+<body class="bg-light min-vh-100 p-3 p-sm-5">
+
+    <div id="app" class="container-sm">
+        <header class="mb-4 p-3 bg-white shadow rounded-3">
+            <h1 class="fs-3 fw-bold text-dark border-bottom border-success pb-2">
+                👤 Cadastro de Clientes
+            </h1>
+            <p class="text-secondary small mt-1">Gerencie a lista de clientes para vincular aos veículos.</p>
+        </header>
+
+        <!-- Formulário de Cadastro/Edição de Cliente -->
+        <div class="bg-white p-4 shadow rounded-3 mb-4">
+            <h2 id="form-title" class="fs-4 fw-semibold text-success mb-3">Novo Cliente</h2>
+            <form id="customer-form" class="row g-3">
+                <input type="hidden" id="customer-id">
+
+                <!-- Nome do Cliente -->
+                <div class="col-md-6">
+                    <label for="name" class="form-label">Nome Completo <span class="text-danger">*</span></label>
+                    <input type="text" id="name" required placeholder="Ex: João da Silva"
+                           class="form-control form-control-lg">
+                </div>
+                
+                <!-- Telefone -->
+                <div class="col-md-6">
+                    <label for="phone" class="form-label">Telefone (DDD + Número)</label>
+                    <input type="tel" id="phone" placeholder="Ex: (41) 99999-0000"
+                           class="form-control form-control-lg">
+                </div>
+
+                <!-- Email -->
+                <div class="col-md-12">
+                    <label for="email" class="form-label">E-mail</label>
+                    <input type="email" id="email" placeholder="Ex: joao@exemplo.com"
+                           class="form-control form-control-lg">
+                </div>
+                
+                <!-- NOVO: Arquivo de Foto (Upload Seguro) -->
+                <div class="col-md-12">
+                    <label for="photo-file" class="form-label">Foto do Cliente (Upload Seguro)</label>
+                    <input type="file" id="photo-file" accept="image/*" class="form-control">
+                    <small id="current-photo-help" class="form-text text-muted"></small>
+                </div>
+                
+                <!-- Botão de Ação -->
+                <div class="col-12 d-flex justify-content-end space-x-2 mt-3">
+                    <button type="submit" id="submit-button"
+                            class="btn btn-success btn-lg shadow-sm">
+                        Salvar Cliente
+                    </button>
+                    <button type="button" id="cancel-edit-button"
+                            class="btn btn-secondary btn-lg shadow-sm d-none"
+                            onclick="resetForm()">
+                        Cancelar Edição
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Mensagens do Sistema -->
+        <div id="message-box" class="alert d-none" role="alert"></div>
+
+        <!-- Lista de Clientes -->
+        <div class="bg-white p-4 shadow rounded-3">
+            <h2 class="fs-4 fw-semibold text-dark mb-3 d-flex align-items-center justify-content-between">
+                Lista de Clientes
+                <div id="loading-spinner" class="spinner-border text-success spinner-border-sm d-none" role="status"></div>
+            </h2>
+            
+            <div id="customer-list" class="list-group">
+                <p id="no-customers" class="text-secondary fst-italic text-center">Nenhum cliente cadastrado.</p>
+                <!-- Clientes serão injetados aqui -->
+            </div>
+        </div>
+
+        <footer class="mt-4 text-center small text-secondary p-3">
+            ID do Usuário Atual: <span id="user-id-display" class="font-monospace text-dark">Carregando...</span>
+        </footer>
+    </div>
+
+
+    <!-- Firebase & Custom Script -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, collection, onSnapshot, addDoc, updateDoc, deleteDoc, query, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        // NOVO: Importa Firebase Storage
+        import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js"; 
+
+
+        // Configurações e Variáveis Globais
+        setLogLevel('Debug');
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-mechanic-app';
+        
+        let db, auth, storage; // Adiciona storage
+        let userId = null;
+        let isAuthReady = false;
+
+        // Elementos UI
+        const form = document.getElementById('customer-form');
+        const customerList = document.getElementById('customer-list');
+        const noCustomersMsg = document.getElementById('no-customers');
+        const formTitle = document.getElementById('form-title');
+        const submitButton = document.getElementById('submit-button');
+        const cancelEditButton = document.getElementById('cancel-edit-button');
+        const messageBox = document.getElementById('message-box');
+        const spinner = document.getElementById('loading-spinner');
+        const userIdDisplay = document.getElementById('user-id-display');
+        const photoFileInput = document.getElementById('photo-file');
+        const currentPhotoHelp = document.getElementById('current-photo-help');
+
+
+        // --- Funções de Utilidade ---
+
+        function showMessage(message, type = 'success') {
+            messageBox.textContent = message;
+            
+            // Mapeia o tipo para as classes de alerta do Bootstrap
+            let alertClass = '';
+            switch (type) {
+                case 'success':
+                    alertClass = 'alert-success';
+                    break;
+                case 'error':
+                    alertClass = 'alert-danger';
+                    break;
+                case 'info':
+                    alertClass = 'alert-info';
+                    break;
+                default:
+                    alertClass = 'alert-secondary';
+            }
+
+            messageBox.className = `alert ${alertClass} d-block`;
+            messageBox.classList.remove('d-none');
+            setTimeout(() => messageBox.classList.add('d-none'), 5000);
+        }
+
+        function getCollectionPath(name) {
+            if (!userId) return null;
+            return `artifacts/${appId}/users/${userId}/${name}`;
+        }
+        
+        // --- Funções do CRUD de Clientes ---
+
+        function loadCustomers() {
+            if (!isAuthReady || !userId) return;
+
+            const customersColPath = getCollectionPath('customers');
+            if (!customersColPath) return;
+
+            spinner.classList.remove('d-none');
+            
+            const q = query(collection(db, customersColPath));
+            
+            onSnapshot(q, (snapshot) => {
+                spinner.classList.add('d-none');
+                const customers = [];
+                snapshot.forEach(doc => {
+                    customers.push({ id: doc.id, ...doc.data() });
+                });
+                
+                renderCustomers(customers);
+            }, (error) => {
+                spinner.classList.add('d-none');
+                console.error("Erro ao carregar Clientes:", error);
+                showMessage("Erro ao carregar lista de clientes.", "error");
+            });
+        }
+
+        async function saveCustomer(data) {
+            const customersColPath = getCollectionPath('customers');
+            if (!customersColPath) return;
+
+            const customerId = document.getElementById('customer-id').value;
+            const action = customerId ? 'Edição' : 'Cadastro';
+            
+            let photoUrl = data.photo_url; // Começa com a URL existente (se estiver editando)
+
+            // NOVO: Lógica de Upload para Firebase Storage
+            const file = photoFileInput.files[0];
+            
+            if (file && storage) {
+                showMessage("Fazendo upload da foto...", "info");
+                try {
+                    // Garante que o nome do arquivo seja único e seguro por usuário
+                    const storagePath = `customers/${userId}/${customerId || Date.now()}_${file.name}`;
+                    const storageRef = ref(storage, storagePath);
+                    
+                    const uploadTask = await uploadBytes(storageRef, file);
+                    photoUrl = await getDownloadURL(uploadTask.ref);
+                    showMessage("Upload da foto concluído. Salvando dados...");
+                } catch (error) {
+                    console.error("Erro no upload do arquivo:", error);
+                    showMessage("Erro ao realizar o upload da foto. Verifique o console.", "error");
+                    return; // Interrompe se o upload falhar
+                }
+            } else if (customerId && !file) {
+                 // Se estiver em edição, e não enviou novo arquivo, mantém a URL que já está em 'data.photo_url'
+            } else {
+                photoUrl = null;
+            }
+
+
+            const finalData = {
+                name: data.name,
+                phone: data.phone,
+                email: data.email,
+                photo_url: photoUrl, // A URL segura do Storage
+            };
+            
+            try {
+                if (customerId) {
+                    await updateDoc(doc(db, customersColPath, customerId), {
+                        ...finalData,
+                        updated_at: serverTimestamp()
+                    });
+                } else {
+                    await addDoc(collection(db, customersColPath), {
+                        ...finalData,
+                        created_at: serverTimestamp(),
+                        updated_at: serverTimestamp()
+                    });
+                }
+                showMessage(`Cliente salvo com sucesso!`, 'success');
+                resetForm();
+            } catch (error) {
+                console.error(`Erro ao tentar ${action.toLowerCase()} Cliente:`, error);
+                showMessage(`Erro ao ${action.toLowerCase()} Cliente. Verifique o console.`, "error");
+            }
+        }
+
+        async function deleteCustomer(id) {
+            const customersColPath = getCollectionPath('customers');
+            if (!customersColPath) return;
+
+            // Substituído o window.confirm por um modal/confirmação simples para fins de demonstração
+            if (!window.confirm(`Tem certeza que deseja excluir este Cliente?`)) return;
+
+            try {
+                // Em um sistema real, você também deletaria a foto do Storage aqui.
+                await deleteDoc(doc(db, customersColPath, id));
+                showMessage(`Cliente excluído com sucesso.`, 'success');
+            } catch (error) {
+                console.error("Erro ao deletar Cliente:", error);
+                showMessage("Erro ao deletar Cliente. Verifique o console.", "error");
+            }
+        }
+        
+        // --- Funções de Manipulação da UI ---
+
+        function renderCustomers(customers) {
+            customerList.innerHTML = '';
+            if (customers.length === 0) {
+                noCustomersMsg.classList.remove('d-none');
+            } else {
+                noCustomersMsg.classList.add('d-none');
+                customers.forEach(customer => {
+                    const fallbackAvatarUrl = 'https://placehold.co/40x40/6c757d/ffffff?text=U'; 
+                    const imageUrl = customer.photo_url || fallbackAvatarUrl;
+
+                    const card = document.createElement('div');
+                    // Uso de classes Bootstrap
+                    card.className = 'customer-card list-group-item list-group-item-action py-3';
+                    card.id = `card-${customer.id}`;
+                    card.innerHTML = `
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center">
+                                <!-- Avatar/Foto do Cliente -->
+                                <img src="${imageUrl}" 
+                                     onerror="this.onerror=null; this.src='${fallbackAvatarUrl}';"
+                                     alt="Avatar de ${customer.name}"
+                                     class="avatar rounded-circle border border-2 border-success me-3"
+                                >
+                                <div>
+                                    <p class="mb-0 fw-semibold text-dark">${customer.name}</p>
+                                    <p class="mb-0 small text-secondary">${customer.phone || 'N/I'} | ${customer.email || 'N/I'}</p>
+                                </div>
+                            </div>
+                            <div class="btn-group" role="group">
+                                <button onclick="editCustomer('${customer.id}', '${customer.name.replace(/'/g, "\\'")}', '${customer.phone || ''}', '${customer.email || ''}', '${customer.photo_url || ''}')"
+                                        class="btn btn-outline-success btn-sm" title="Editar">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-pencil" viewBox="0 0 16 16">
+                                      <path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.105l-4 1a.5.5 0 0 1-.65-.65l1-4a.5.5 0 0 1 .105-.168zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293zm-9.761 9.5-1-.26 1-.26 3.5-3.5 1 1z"/>
+                                    </svg>
+                                </button>
+                                <button onclick="deleteCustomer('${customer.id}')"
+                                        class="btn btn-outline-danger btn-sm" title="Excluir">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-trash" viewBox="0 0 16 16">
+                                      <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/>
+                                      <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    customerList.appendChild(card);
+                });
+            }
+        }
+
+        window.editCustomer = (id, name, phone, email, photoUrl) => {
+            document.getElementById('customer-id').value = id;
+            document.getElementById('name').value = name;
+            document.getElementById('phone').value = phone;
+            document.getElementById('email').value = email;
+            photoFileInput.value = ''; // Limpa o input de arquivo
+
+            if (photoUrl) {
+                currentPhotoHelp.innerHTML = `Foto atual carregada. Para manter, não selecione novo arquivo. <a href="${photoUrl}" target="_blank">Visualizar</a>`;
+            } else {
+                currentPhotoHelp.textContent = 'Nenhuma foto atual.';
+            }
+
+            formTitle.textContent = 'Editar Cliente';
+            submitButton.textContent = 'Salvar Alterações';
+            cancelEditButton.classList.remove('d-none');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        window.resetForm = () => {
+            document.getElementById('customer-form').reset();
+            document.getElementById('customer-id').value = '';
+            currentPhotoHelp.textContent = ''; // Limpa o helper de foto
+            photoFileInput.value = ''; // Garante que o input de arquivo está limpo
+            
+            formTitle.textContent = 'Novo Cliente';
+            submitButton.textContent = 'Salvar Cliente';
+            cancelEditButton.classList.add('d-none');
+        }
+        
+        // --- Event Listeners e Inicialização ---
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const data = {
+                name: document.getElementById('name').value.trim(),
+                phone: document.getElementById('phone').value.trim() || null,
+                email: document.getElementById('email').value.trim() || null,
+                // Mantém a URL da foto atual (se for edição e não houver novo arquivo)
+                photo_url: document.getElementById('customer-id').value ? (customerList.querySelector(`#card-${document.getElementById('customer-id').value} img`)?.src || null) : null,
+            };
+            
+            if (!data.name) {
+                showMessage("O nome é obrigatório.", "error");
+                return;
+            }
+
+            await saveCustomer(data);
+        });
+
+        async function initializeFirebase() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                storage = getStorage(app); // Inicializa o Storage
+                
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        userIdDisplay.textContent = userId;
+                        isAuthReady = true;
+                        loadCustomers();
+                    } else {
+                        userId = null;
+                        isAuthReady = true; 
+                        userIdDisplay.textContent = 'Anônimo';
+                    }
+                });
+
+            } catch (error) {
+                console.error("Erro na inicialização do Firebase:", error);
+                showMessage("Erro ao conectar ao banco de dados. Verifique a configuração.", "error");
+            }
+        }
+        
+        window.deleteCustomer = deleteCustomer; 
+
+        document.addEventListener('DOMContentLoaded', initializeFirebase);
+
+        // Adiciona a função ao escopo global
+        window.editCustomer = window.editCustomer; 
+
+        // Adiciona o script do Bootstrap 5 ao final para garantir que o DOM esteja pronto
+        const bootstrapScript = document.createElement('script');
+        bootstrapScript.src = "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js";
+        document.head.appendChild(bootstrapScript);
+
+    </script>
+</body>
+</html>
