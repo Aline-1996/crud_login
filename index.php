@@ -25,6 +25,34 @@
             </a> 
         </div>
 
+        <div class="col-6 col-sm-4 col-md-3">
+            <a href="<?php echo MODULES_URL; ?>vehicles/add.php" class="btn btn-primary w-100 h-100 d-flex flex-column align-items-center justify-content-center">
+                <i class="fa fa-plus fa-3x mb-2"></i>
+                <p class="mb-0">Novo Veículo</p>
+            </a>
+        </div>
+
+        <div class="col-6 col-sm-4 col-md-3">
+            <a href="<?php echo MODULES_URL; ?>vehicles" class="btn btn-outline-secondary w-100 h-100 d-flex flex-column align-items-center justify-content-center">
+                <i class="fa fa-car fa-3x mb-2"></i>
+                <p class="mb-0">Veículos</p>
+            </a> 
+        </div>
+
+        <div class="col-6 col-sm-4 col-md-3">
+            <a href="<?php echo MODULES_URL; ?>service_orders/add.php" class="btn btn-primary w-100 h-100 d-flex flex-column align-items-center justify-content-center">
+                <i class="fa fa-plus fa-3x mb-2"></i>
+                <p class="mb-0">Nova OS</p>
+            </a>
+        </div>
+
+        <div class="col-6 col-sm-4 col-md-3">
+            <a href="<?php echo MODULES_URL; ?>service_orders" class="btn btn-outline-secondary w-100 h-100 d-flex flex-column align-items-center justify-content-center">
+                <i class="fa fa-wrench fa-3x mb-2"></i>
+                <p class="mb-0">Ordens Serviço</p>
+            </a> 
+        </div>
+
         <?php if (in_array($_SESSION['user']['access_level'], ['admin', 'funcionario'])): ?>
             <div class="col-6 col-sm-4 col-md-3">
                 <a href="<?php echo MODULES_URL; ?>users/add.php" class="btn btn-primary w-100 h-100 d-flex flex-column align-items-center justify-content-center">

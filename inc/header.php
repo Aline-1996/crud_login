@@ -35,6 +35,21 @@
             </ul>
           </li>
 
+          <!-- Veículos -->
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
+              aria-expanded="false">
+              <i class="fa fa-car"></i> Veículos
+            </a>
+            <ul class="dropdown-menu">
+              <li><a class="dropdown-item" href="<?php echo MODULES_URL; ?>vehicles">Gerenciar Veículos</a></li>
+              <li><a class="dropdown-item" href="<?php echo MODULES_URL; ?>vehicles/add.php">Novo Veículo</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" href="<?php echo MODULES_URL; ?>service_orders">Ordens de Serviço</a></li>
+              <li><a class="dropdown-item" href="<?php echo MODULES_URL; ?>service_orders/add.php">Nova OS</a></li>
+            </ul>
+          </li>
+
           <!-- Usuários -->
           <?php if (in_array($_SESSION['user']['access_level'], ['admin', 'funcionario'])): ?>
           <li class="nav-item dropdown">

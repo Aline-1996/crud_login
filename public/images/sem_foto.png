@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect width="200" height="200" fill="#e9ecef"/>
+  <g transform="translate(50, 40)">
+    <path d="M20 0 L100 0 Q120 0 120 20 L120 80 Q120 100 100 100 L20 100 Q0 100 0 80 L0 20 Q0 0 20 0 Z" fill="#6c757d" stroke="#495057" stroke-width="2"/>
+    <circle cx="100" cy="30" r="10" fill="#ffffff"/>
+    <path d="M0 80 L50 40 L100 70 L120 50 L120 100 L0 100 Z" fill="#495057"/>
+  </g>
+  <text x="100" y="160" text-anchor="middle" font-family="Arial" font-size="16" fill="#6c757d">Sem Foto</text>
+</svg>
