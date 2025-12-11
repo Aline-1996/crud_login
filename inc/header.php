@@ -49,6 +49,18 @@
               <li><a class="dropdown-item" href="<?php echo MODULES_URL; ?>service_orders/add.php">Nova OS</a></li>
             </ul>
           </li>
+          
+          <!-- Ordens de Serviço (menu principal) -->
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
+              aria-expanded="false">
+              <i class="fa fa-wrench"></i> Ordens de Serviço
+            </a>
+            <ul class="dropdown-menu">
+              <li><a class="dropdown-item" href="<?php echo MODULES_URL; ?>service_orders">Gerenciar Ordens de Serviço</a></li>
+              <li><a class="dropdown-item" href="<?php echo MODULES_URL; ?>service_orders/add.php">Nova Ordem de Serviço</a></li>
+            </ul>
+          </li>
 
           <!-- Usuários -->
           <?php if (in_array($_SESSION['user']['access_level'], ['admin', 'funcionario'])): ?>
